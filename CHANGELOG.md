@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1a1](https://github.com/LeMetadatarr/pytidal/tree/0.1.1a1) (2026-12-20)
+
+[Full Changelog](https://github.com/LeMetadatarr/pytidal/compare/0.1.0a2...0.1.1a1)
+
+**Merged pull requests:**
+
+- fix\(deps\): floor datasets at 4 in the hf extra [\#2](https://github.com/LeMetadatarr/pytidal/pull/2) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.0a2](https://github.com/LeMetadatarr/pytidal/tree/0.1.0a2) (2026-08-14)
 
 [Full Changelog](https://github.com/LeMetadatarr/pytidal/compare/569ce5ac03d9463324db1766a83843f814748bc3...0.1.0a2)
