@@ -22,10 +22,11 @@ Run it::
 """
 from __future__ import annotations
 
-import re
 from typing import Any, Dict, Optional
 
 from harvestkit.engine import Page, Source, register, run_cli
+
+from pytidal.harvest._page import get_page, og, scan
 
 BASE = "https://tidal.com/artist/{}"
 # Page title returned when an ID doesn't map to an artist
@@ -35,11 +36,6 @@ _GENERIC_TITLES = {
     "Music on TIDAL",
 }
 _ID_CHUNK = 1000  # matches the original's per-batch page size
-
-
-def _og(html: str, prop: str) -> str:
-    m = re.search(rf'og:{re.escape(prop)}" content="([^"]*)"', html)
-    return m.group(1) if m else ""
 
 
 @register
@@ -87,25 +83,19 @@ class TidalArtistsSource(Source):
 
     def _fetch_artist(self, tidal_id: int) -> Optional[Dict[str, Any]]:
         self.throttle.wait()
-        try:
-            r = self.session().get(BASE.format(tidal_id), timeout=20, allow_redirects=True)
-            if r.status_code != 200:
-                return None
-        except Exception:
+        page = get_page(self.session(), BASE.format(tidal_id))
+        if page is None:
             return None
 
-        html = r.text
-        name = _og(html, "title")
+        name = og(page, "title")
         if not name or name in _GENERIC_TITLES:
             return None
-        name = name.replace("&#39;", "'").replace("&amp;", "&").replace("&quot;", '"')
-        name = re.sub(r"&#x([0-9a-fA-F]+);", lambda m: chr(int(m.group(1), 16)), name)
 
         return {
             "tidal_id": tidal_id,
             "name": name,
-            "description": _og(html, "description"),
-            "image_url": _og(html, "image"),
+            "description": og(page, "description"),
+            "image_url": og(page, "image"),
             "url": f"https://tidal.com/artist/{tidal_id}",
         }
 
@@ -113,14 +103,8 @@ class TidalArtistsSource(Source):
         start = int(cursor)
         if start > self.end:
             return [], None
-        rows = []
-        chunk_end = min(start + _ID_CHUNK, self.end + 1)
-        for tidal_id in range(start, chunk_end):
-            row = self._fetch_artist(tidal_id)
-            if row:
-                rows.append(row)
-        next_cursor = None if chunk_end > self.end else chunk_end
-        return rows, next_cursor
+        rows, next_id = scan(self._fetch_artist, start, min(start + _ID_CHUNK, self.end + 1))
+        return rows, None if next_id > self.end else next_id
 
 
 if __name__ == "__main__":
