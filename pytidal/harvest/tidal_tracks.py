@@ -6,7 +6,7 @@ Open Graph tags. No API key or account required.
 The Tidal track ID space is dense in the low tens of millions.
 
 Schema per row:
-  tidal_id, title, artist, description, image_url, url
+  tidal_id, title, artist, name, description, image_url, url
 
 The cursor is the next Tidal ID to scan (mirrors the original's ``next_id``
 checkpoint field). ``id_field=""``: sequential IDs are scanned once per run
@@ -22,14 +22,9 @@ from typing import Any, Dict, Optional
 
 from harvestkit.engine import Page, Source, register, run_cli
 
-from pytidal.harvest._page import artist_of, get_page, og, scan
+from pytidal.harvest._page import get_page, og, scan, split_title, title_of
 
 BASE = "https://tidal.com/track/{}"
-_GENERIC_TITLES = {
-    "TIDAL - High Fidelity Music Streaming",
-    "TIDAL",
-    "Music on TIDAL",
-}
 _ID_CHUNK = 500  # matches the original's per-batch page size
 
 
@@ -78,19 +73,21 @@ class TidalTracksSource(Source):
 
     def _fetch_track(self, tidal_id: int) -> Optional[Dict[str, Any]]:
         self.throttle.wait()
-        page = get_page(self.session(), BASE.format(tidal_id))
+        url = BASE.format(tidal_id)
+        page = get_page(self.session(), url)
         if page is None:
             return None
-
-        title = og(page, "title")
-        if not title or title in _GENERIC_TITLES:
+        title = title_of(page, url)
+        if title is None:
             return None
 
         description = og(page, "description")
+        artist, name = split_title(title, description)
         return {
             "tidal_id": tidal_id,
             "title": title,
-            "artist": artist_of(title, description),
+            "artist": artist,
+            "name": name,
             "description": description,
             "image_url": og(page, "image"),
             "url": f"https://tidal.com/track/{tidal_id}",

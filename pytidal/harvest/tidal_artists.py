@@ -26,15 +26,9 @@ from typing import Any, Dict, Optional
 
 from harvestkit.engine import Page, Source, register, run_cli
 
-from pytidal.harvest._page import get_page, og, scan
+from pytidal.harvest._page import get_page, og, scan, title_of
 
 BASE = "https://tidal.com/artist/{}"
-# Page title returned when an ID doesn't map to an artist
-_GENERIC_TITLES = {
-    "TIDAL - High Fidelity Music Streaming",
-    "TIDAL",
-    "Music on TIDAL",
-}
 _ID_CHUNK = 1000  # matches the original's per-batch page size
 
 
@@ -83,12 +77,12 @@ class TidalArtistsSource(Source):
 
     def _fetch_artist(self, tidal_id: int) -> Optional[Dict[str, Any]]:
         self.throttle.wait()
-        page = get_page(self.session(), BASE.format(tidal_id))
+        url = BASE.format(tidal_id)
+        page = get_page(self.session(), url)
         if page is None:
             return None
-
-        name = og(page, "title")
-        if not name or name in _GENERIC_TITLES:
+        name = title_of(page, url)
+        if name is None:
             return None
 
         return {

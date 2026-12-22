@@ -9,6 +9,14 @@ import requests
 
 Row = Dict[str, Any]
 
+# Titles of the pages that TIDAL gives for an id with no entry
+_NO_ENTRY = {
+    "TIDAL - High Fidelity Music Streaming",
+    "TIDAL",
+    "Music on TIDAL",
+    "Not Found - TIDAL",
+}
+
 
 def get_page(session, url: str) -> Optional[str]:
     """Return the HTML of *url*, or ``None`` for a 404. Any other failure raises."""
@@ -26,19 +34,33 @@ def og(page: str, prop: str) -> str:
     return html.unescape(m.group(1)) if m else ""
 
 
-def artist_of(title: str, description: str) -> str:
-    """Return the artist of an album or track page.
+def title_of(page: str, url: str) -> Optional[str]:
+    """Return ``og:title``, or ``None`` for a page that TIDAL marks as no entry.
+
+    A page without the property is a block page or a changed layout, and raises.
+    """
+    title = og(page, "title")
+    if not title:
+        raise ValueError(f"no og:title in the page of {url}")
+    return None if title in _NO_ENTRY else title
+
+
+def split_title(title: str, description: str) -> Tuple[str, str]:
+    """Return the artist and the name of an album or track page.
 
     ``og:title`` is ``<artist> - <name>`` and ``og:description`` is ``Listen to
-    <name> on TIDAL``. The name marks where the artist ends, so either may hold
-    a hyphen. Some descriptions are ``Album by <artist> · <year>`` instead.
+    <name> on TIDAL``. The description decides where the artist ends, because
+    either part may hold " - ". Some pages have only the name as the title, and
+    ``Album by <artist> · <year>`` as the description. The artist is empty when
+    the description does not tell it.
     """
     listen = re.fullmatch(r"Listen to (.+) on TIDAL", description, re.DOTALL)
     if listen:
-        end = f" - {listen.group(1)}"
-        return title[:-len(end)].strip() if title.endswith(end) else ""
+        name = listen.group(1)
+        end = f" - {name}"
+        return (title[:-len(end)].strip() if title.endswith(end) else ""), name
     by = re.search(r"\bby\s+(.+?)(?:\s*[·•]|\s+[|–—-]\s|\s+on TIDAL$|$)", description, re.IGNORECASE)
-    return by.group(1).strip() if by else ""
+    return (by.group(1).strip() if by else ""), title
 
 
 def scan(fetch_one: Callable[[int], Optional[Row]], start: int, stop: int) -> Tuple[List[Row], int]:

@@ -1,4 +1,5 @@
 """Failed requests, artist names and entities. The page texts have the form of tidal.com pages."""
+import html
 import json
 
 import pytest
@@ -9,7 +10,9 @@ from pytidal.harvest.tidal_artists import TidalArtistsSource
 from pytidal.harvest.tidal_tracks import TidalTracksSource
 
 SOURCES = [TidalAlbumsSource, TidalTracksSource, TidalArtistsSource]
-FAILURES = [429, 500, 503, 403, requests.ConnectionError("down"), requests.Timeout("slow")]
+FAILURES = [429, 500, 503, 403, requests.ConnectionError("down"), requests.Timeout("slow"),
+            "", "<title>Just a moment...</title>", '<meta name="og-title" content="A new layout" />',
+            '<meta property="og:title" content="" />']
 
 
 def page(title, description, image="https://resources.tidal.com/images/x.jpg"):
@@ -18,7 +21,7 @@ def page(title, description, image="https://resources.tidal.com/images/x.jpg"):
 
 
 class Site:
-    """Answers each id with a page, except the ids in ``answers``: a status, or an error to raise."""
+    """Answers each id with a page, except the ids in ``answers``: a status, a page, or an error to raise."""
 
     def __init__(self, answers=()):
         self.answers = dict(answers)
@@ -31,9 +34,10 @@ class Site:
         if isinstance(answer, Exception):
             raise answer
         response = requests.Response()
-        response.status_code = answer
+        response.status_code = answer if isinstance(answer, int) else 200
         response.encoding = "utf-8"
-        response._content = page(f"A - T{tidal_id}", f"Listen to T{tidal_id} on TIDAL").encode()
+        text = answer if isinstance(answer, str) else page(f"A - T{tidal_id}", f"Listen to T{tidal_id} on TIDAL")
+        response._content = text.encode()
         return response
 
 
@@ -52,7 +56,7 @@ def ids(source_cls, folder):
 @pytest.mark.parametrize("failure", FAILURES, ids=str)
 @pytest.mark.parametrize("failed_id", [1, 3, 5])
 def test_a_failed_request_stops_the_scan_and_the_next_run_starts_at_that_id(source_cls, failure, failed_id, tmp_path):
-    with pytest.raises(requests.RequestException):
+    with pytest.raises((requests.RequestException, ValueError)):
         harvest(source_cls, Site({failed_id: failure}), tmp_path)
     assert ids(source_cls, tmp_path) == list(range(1, failed_id))
 
@@ -63,17 +67,19 @@ def test_a_failed_request_stops_the_scan_and_the_next_run_starts_at_that_id(sour
 
 
 @pytest.mark.parametrize("source_cls", SOURCES)
-def test_a_missing_id_is_skipped_and_the_scan_completes(source_cls, tmp_path):
-    harvest(source_cls, Site({1: 404, 3: 404, 5: 404}), tmp_path)
+@pytest.mark.parametrize("missing", [404, page("TIDAL", ""), page("Music on TIDAL", ""), page("Not Found - TIDAL", "")],
+                         ids=["404", "TIDAL", "Music on TIDAL", "Not Found"])
+def test_a_missing_id_is_skipped_and_the_scan_completes(source_cls, missing, tmp_path):
+    harvest(source_cls, Site({1: missing, 3: missing, 5: missing}), tmp_path)
     assert ids(source_cls, tmp_path) == [2, 4]
     site = Site()
     harvest(source_cls, site, tmp_path)
     assert site.asked == []
 
 
-def row_of(source_cls, html):
+def row_of(source_cls, text):
     response = requests.Response()
-    response.status_code, response._content, response.encoding = 200, html.encode(), "utf-8"
+    response.status_code, response._content, response.encoding = 200, text.encode(), "utf-8"
     source = source_cls(delay=0)
     source.end = 1
     source._session = type("Session", (), {"get": lambda self, url, **kwargs: response})()
@@ -81,26 +87,32 @@ def row_of(source_cls, html):
 
 
 @pytest.mark.parametrize("source_cls", [TidalAlbumsSource, TidalTracksSource])
-@pytest.mark.parametrize("title, description, artist", [
-    ("U2 - Achtung Baby", "Listen to Achtung Baby on TIDAL", "U2"),
-    ("Jay-Z - The Blueprint", "Listen to The Blueprint on TIDAL", "Jay-Z"),
-    ("Jay-Z - 4:44 - Live", "Listen to 4:44 - Live on TIDAL", "Jay-Z"),
-    ("A - B - C", "Listen to C on TIDAL", "A - B"),
-    ("Low | High - Song", "Listen to Song on TIDAL", "Low | High"),
-    ("Sigur – Rós — X - Song", "Listen to Song on TIDAL", "Sigur – Rós — X"),
-    ("Live on TIDAL - Song", "Listen to Song on TIDAL", "Live on TIDAL"),
-    ("Oasis - Live on TIDAL", "Listen to Live on TIDAL on TIDAL", "Oasis"),
-    ("Ben E. King - Stand by Me", "Listen to Stand by Me on TIDAL", "Ben E. King"),
-    ("Simon &amp; Garfunkel - Mrs. O&#39;Leary", "Listen to Mrs. O&#39;Leary on TIDAL", "Simon & Garfunkel"),
-    ("The Blueprint", "Album by Jay-Z", "Jay-Z"),
-    ("The Blueprint", "Album by Jay-Z · 2001", "Jay-Z"),
-    ("The Blueprint", "Album by Jay-Z - 2001", "Jay-Z"),
-    ("The Blueprint", "Album by Jay-Z | 2001", "Jay-Z"),
-    ("The Blueprint", "Album by Jay-Z on TIDAL", "Jay-Z"),
-    ("The Blueprint", "", ""),
+@pytest.mark.parametrize("title, description, artist, name", [
+    ("U2 - Achtung Baby", "Listen to Achtung Baby on TIDAL", "U2", "Achtung Baby"),
+    ("Jay-Z - The Blueprint", "Listen to The Blueprint on TIDAL", "Jay-Z", "The Blueprint"),
+    ("Jay-Z - 4:44 - Live", "Listen to 4:44 - Live on TIDAL", "Jay-Z", "4:44 - Live"),
+    # The same title: the description decides.
+    ("A - B - C", "Listen to C on TIDAL", "A - B", "C"),
+    ("A - B - C", "Listen to B - C on TIDAL", "A", "B - C"),
+    ("A - B", "Listen to C on TIDAL", "", "C"),
+    ("A - B", "", "", "A - B"),
+    ("Low | High - Song", "Listen to Song on TIDAL", "Low | High", "Song"),
+    ("Sigur – Rós — X - Song", "Listen to Song on TIDAL", "Sigur – Rós — X", "Song"),
+    ("Live on TIDAL - Song", "Listen to Song on TIDAL", "Live on TIDAL", "Song"),
+    ("Oasis - Live on TIDAL", "Listen to Live on TIDAL on TIDAL", "Oasis", "Live on TIDAL"),
+    ("Ben E. King - Stand by Me", "Listen to Stand by Me on TIDAL", "Ben E. King", "Stand by Me"),
+    ("Simon &amp; Garfunkel - Mrs. O&#39;Leary", "Listen to Mrs. O&#39;Leary on TIDAL", "Simon & Garfunkel",
+     "Mrs. O'Leary"),
+    ("The Blueprint", "Album by Jay-Z", "Jay-Z", "The Blueprint"),
+    ("The Blueprint", "Album by Jay-Z · 2001", "Jay-Z", "The Blueprint"),
+    ("The Blueprint", "Album by Jay-Z - 2001", "Jay-Z", "The Blueprint"),
+    ("The Blueprint", "Album by Jay-Z | 2001", "Jay-Z", "The Blueprint"),
+    ("The Blueprint", "Album by Jay-Z on TIDAL", "Jay-Z", "The Blueprint"),
 ])
-def test_the_artist_is_the_whole_name(source_cls, title, description, artist):
-    assert row_of(source_cls, page(title, description))["artist"] == artist
+def test_the_artist_and_the_name_are_whole(source_cls, title, description, artist, name):
+    row = row_of(source_cls, page(title, description))
+    assert (row["artist"], row["name"]) == (artist, name)
+    assert row["title"] == html.unescape(title)
 
 
 @pytest.mark.parametrize("source_cls", SOURCES)
