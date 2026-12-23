@@ -1,9 +1,11 @@
 """Failed requests, artist names and entities. The page texts have the form of tidal.com pages."""
 import html
 import json
+import sys
 
 import pytest
 import requests
+from harvestkit import engine
 
 from pytidal.harvest.tidal_albums import TidalAlbumsSource
 from pytidal.harvest.tidal_artists import TidalArtistsSource
@@ -126,3 +128,22 @@ def test_no_text_field_keeps_an_html_entity(source_cls):
 
 def test_an_entity_is_decoded_once():
     assert row_of(TidalAlbumsSource, page("A &amp;quot; B", ""))["title"] == "A &quot; B"
+
+
+@pytest.mark.parametrize("source_cls", SOURCES)
+def test_a_kill_between_the_rows_and_the_checkpoint_repeats_no_row(source_cls, tmp_path, monkeypatch):
+    monkeypatch.setattr(sys.modules[source_cls.__module__], "_ID_CHUNK", 2)
+    save = engine.save_checkpoint
+    calls = []
+
+    def killed(*args, **kwargs):
+        calls.append(None)
+        if len(calls) == 2:
+            raise KeyboardInterrupt
+        return save(*args, **kwargs)
+
+    monkeypatch.setattr(engine, "save_checkpoint", killed)
+    with pytest.raises(KeyboardInterrupt):
+        harvest(source_cls, Site(), tmp_path)
+    harvest(source_cls, Site(), tmp_path)
+    assert ids(source_cls, tmp_path) == [1, 2, 3, 4, 5]
