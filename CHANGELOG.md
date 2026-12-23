@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.4a1](https://github.com/LeMetadatarr/pytidal/tree/0.1.4a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pytidal/compare/0.1.3a1...0.1.4a1)
+
+**Merged pull requests:**
+
+- fix: read a page without a charset as UTF-8 [\#8](https://github.com/LeMetadatarr/pytidal/pull/8) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.3a1](https://github.com/LeMetadatarr/pytidal/tree/0.1.3a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/pytidal/compare/0.1.2a1...0.1.3a1)
