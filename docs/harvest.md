@@ -26,18 +26,20 @@ pytidal-harvest tidal_albums --output datasets --start 1 --end 100000
 
 The rows and the position are saved after each step of ids. A run that you stop inside a step requests that step again. The next run continues from the saved position, so `--start` has an effect only on a new harvest.
 
+A complete harvest does not continue with a larger `--end`. For more ids, use another `--output` folder. With `--refresh`, the new range replaces the old rows. Without `--output`, the files go to `~/.cache/metadatarr/scrapers`.
+
 ## Answers
 
 | Answer | Effect |
 | :--- | :--- |
 | 404, or the title of a page without an entry | No row |
-| Another status than 200, a page without `og:title`, a time-out after 20 seconds | The run saves the rows before this id and stops with the error |
+| Another status than 200, a page without `og:title`, a time-out after 20 seconds | The run saves the rows before this id and requests the id one more time. When that fails too, the run stops with the error. The first id of a step gets no second try |
 
-The next run starts at the id that failed. The harvest does not try it again by itself.
+The next run starts at the id that failed.
 
 ## Publish
 
-`python -m harvestkit.publish --name tidal_albums --license ID` publishes a file. It needs the extra `hf`, and you choose the licence.
+`python -m harvestkit.publish --name tidal_albums --output datasets --license ID` publishes a file. It needs the extra `hf`, and you choose the licence.
 
 ---
 [← Prev](index.md) · [Home](index.md) · [Next →](dataset.md)
