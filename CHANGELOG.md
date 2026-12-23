@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.3a1](https://github.com/LeMetadatarr/pytidal/tree/0.1.3a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/pytidal/compare/0.1.2a1...0.1.3a1)
+
+**Merged pull requests:**
+
+- fix: stop at a failed request, keep the whole artist name, decode entities [\#7](https://github.com/LeMetadatarr/pytidal/pull/7) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.1.2a1](https://github.com/LeMetadatarr/pytidal/tree/0.1.2a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/pytidal/compare/0.1.1a1...0.1.2a1)
