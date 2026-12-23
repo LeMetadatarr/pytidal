@@ -25,6 +25,9 @@ def get_page(session, url: str) -> Optional[str]:
         return None
     if r.status_code != 200:
         raise requests.HTTPError(f"HTTP {r.status_code} for {url}")
+    # without a charset, requests reads a text page as ISO-8859-1
+    if "charset" not in r.headers.get("content-type", "").lower():
+        r.encoding = "utf-8"
     return r.text
 
 
