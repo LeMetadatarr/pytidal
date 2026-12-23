@@ -34,7 +34,6 @@ class TidalAlbumsSource(Source):
     name = "tidal_albums"
     id_field = ""
     default_delay = 1.0
-    row_options = ("start", "end")
 
     user_agent = "Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0"
     accept = "text/html,application/xhtml+xml"
