@@ -1,0 +1,43 @@
+# Harvest
+<!-- agent-hint
+covers: pytidal-harvest, id ranges, errors, resume, publishing
+source: pytidal/harvest/__init__.py, pytidal/harvest/_page.py, pytidal/harvest/tidal_albums.py
+generated: no
+verify: python ../.github/scripts/check_examples.py
+see: dataset.md
+-->
+
+There are three sources of [harvestkit](https://github.com/LeMetadatarr/harvestkit).
+
+| Source | Pages | Last id by default | Ids in one step |
+| :--- | :--- | ---: | ---: |
+| `tidal_albums` | `tidal.com/album/{id}` | 10,000,000 | 500 |
+| `tidal_tracks` | `tidal.com/track/{id}` | 100,000,000 | 500 |
+| `tidal_artists` | `tidal.com/artist/{id}` | 2,000,000 | 1,000 |
+
+```bash
+pytidal-harvest --list
+pytidal-harvest tidal_albums --output datasets --start 1 --end 100000
+```
+
+`--start` and `--end` select the ids. Both are part of the range. A run waits 1 second between requests, and `--delay` changes that. The other options are those of harvestkit, see its [documentation](https://github.com/LeMetadatarr/harvestkit/tree/dev/docs).
+
+## Stops and resume
+
+The rows and the position are saved after each step of ids. A run that you stop inside a step requests that step again. The next run continues from the saved position, so `--start` has an effect only on a new harvest.
+
+## Answers
+
+| Answer | Effect |
+| :--- | :--- |
+| 404, or the title of a page without an entry | No row |
+| Another status than 200, a page without `og:title`, a time-out after 20 seconds | The run saves the rows before this id and stops with the error |
+
+The next run starts at the id that failed. The harvest does not try it again by itself.
+
+## Publish
+
+`python -m harvestkit.publish --name tidal_albums --license ID` publishes a file. It needs the extra `hf`, and you choose the licence.
+
+---
+[← Prev](index.md) · [Home](index.md) · [Next →](dataset.md)

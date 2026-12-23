@@ -1,80 +1,35 @@
 # Dataset
+<!-- agent-hint
+covers: fields of the album, track and artist rows
+source: pytidal/harvest/_page.py, pytidal/harvest/tidal_albums.py, pytidal/harvest/tidal_artists.py
+generated: no
+verify: python ../.github/scripts/check_examples.py
+see: harvest.md
+-->
 
-## What this repo produces
+Each source writes one JSON object on each line, in `{source}.jsonl`. The values come from the Open Graph tags of the page.
 
-`pytidal` harvests public metadata from Tidal pages by sequentially scanning album, track, and artist IDs. It extracts Open Graph tags from `tidal.com/album/{id}`, `tidal.com/track/{id}`, and `tidal.com/artist/{id}` pages. No API key or account is required. The output is up to three JSONL files, one per entity type.
+## Albums and tracks
 
-## Dataset format
+| Field | Type | Content |
+| :--- | :--- | :--- |
+| `tidal_id` | integer | TIDAL id |
+| `title` | string | The whole `og:title`, such as `U2 - Achtung Baby` |
+| `artist` | string | Artist part. Empty when the page does not tell where it ends |
+| `name` | string | Name of the album or track |
+| `description` | string | `og:description` |
+| `image_url` | string | `og:image`, empty when the page has none |
+| `url` | string | Address of the page |
 
-### `tidal_albums`
+The description decides where the artist ends, because a name can hold ` - `.
 
-One row per album. Each row is a JSON object with these fields:
+## Artists
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `tidal_id` | integer | Tidal album identifier. |
-| `title` | string | The whole `og:title`, such as `U2 - Achtung Baby`. |
-| `artist` | string | The part of `og:title` before the album name. Empty when the page does not tell where it ends. |
-| `name` | string | The album name: the part of `og:title` after the artist. |
-| `description` | string | Raw Open Graph description. |
-| `image_url` | string or null | Cover image URL. |
-| `url` | string | Tidal album page URL. |
+The fields are `tidal_id`, `name`, `description`, `image_url` and `url`.
 
-### `tidal_tracks`
+## Repeated rows
 
-One row per track. Each row is a JSON object with these fields:
+The sources have no id field for harvestkit: each id is requested one time in a harvest.
 
-| Field | Type | Description |
-| --- | --- | --- |
-| `tidal_id` | integer | Tidal track identifier. |
-| `title` | string | The whole `og:title`, such as `U2 - Achtung Baby`. |
-| `artist` | string | The part of `og:title` before the track name. Empty when the page does not tell where it ends. |
-| `name` | string | The track name: the part of `og:title` after the artist. |
-| `description` | string | Raw Open Graph description. |
-| `image_url` | string or null | Cover image URL. |
-| `url` | string | Tidal track page URL. |
-
-### `tidal_artists`
-
-One row per artist. Each row is a JSON object with these fields:
-
-| Field | Type | Description |
-| --- | --- | --- |
-| `tidal_id` | integer | Tidal artist identifier. |
-| `name` | string | Artist name. |
-| `description` | string | Raw Open Graph description. |
-| `image_url` | string or null | Artist image URL. |
-| `url` | string | Tidal artist page URL. |
-
-## How to generate it
-
-Install the package and run the harvesters with a start and end ID:
-
-```bash
-pip install pytidal
-
-pytidal-harvest tidal_albums \
-  --output ~/.cache/metadatarr/scrapers/ \
-  --start 1 --end 10000000
-
-pytidal-harvest tidal_tracks \
-  --output ~/.cache/metadatarr/scrapers/ \
-  --start 1 --end 10000000
-
-pytidal-harvest tidal_artists \
-  --output ~/.cache/metadatarr/scrapers/ \
-  --start 1 --end 10000000
-```
-
-The harvests are resumable. You can stop any harvester with Ctrl-C and rerun the same command to continue from the last checkpoint.
-
-## Worth publishing on Hugging Face?
-
-No. The data is derived from Tidal public pages. Redistribution may violate the Tidal terms of service. The dataset is suitable for local research and internal metadata enrichment, but not for public redistribution.
-
-## ML tasks served
-
-- Music information retrieval.
-- Album, track, and artist linking.
-- Cover art retrieval and multimodal metadata tasks.
-- Music recommendation and catalog enrichment.
+---
+[← Prev](harvest.md) · [Home](index.md)
