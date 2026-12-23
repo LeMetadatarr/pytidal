@@ -13,8 +13,9 @@ One row per album. Each row is a JSON object with these fields:
 | Field | Type | Description |
 | --- | --- | --- |
 | `tidal_id` | integer | Tidal album identifier. |
-| `title` | string | Album title. |
-| `artist` | string or null | Artist name parsed from the description. |
+| `title` | string | The whole `og:title`, such as `U2 - Achtung Baby`. |
+| `artist` | string | The part of `og:title` before the album name. Empty when the page does not tell where it ends. |
+| `name` | string | The album name: the part of `og:title` after the artist. |
 | `description` | string | Raw Open Graph description. |
 | `image_url` | string or null | Cover image URL. |
 | `url` | string | Tidal album page URL. |
@@ -26,8 +27,9 @@ One row per track. Each row is a JSON object with these fields:
 | Field | Type | Description |
 | --- | --- | --- |
 | `tidal_id` | integer | Tidal track identifier. |
-| `title` | string | Track title. |
-| `artist` | string or null | Artist name parsed from the description. |
+| `title` | string | The whole `og:title`, such as `U2 - Achtung Baby`. |
+| `artist` | string | The part of `og:title` before the track name. Empty when the page does not tell where it ends. |
+| `name` | string | The track name: the part of `og:title` after the artist. |
 | `description` | string | Raw Open Graph description. |
 | `image_url` | string or null | Cover image URL. |
 | `url` | string | Tidal track page URL. |

@@ -6,7 +6,7 @@ Open Graph tags. No API key or account required.
 The Tidal track ID space is dense in the low tens of millions.
 
 Schema per row:
-  tidal_id, title, artist, description, image_url, url
+  tidal_id, title, artist, name, description, image_url, url
 
 The cursor is the next Tidal ID to scan (mirrors the original's ``next_id``
 checkpoint field). ``id_field=""``: sequential IDs are scanned once per run
@@ -18,34 +18,14 @@ Run it::
 """
 from __future__ import annotations
 
-import re
 from typing import Any, Dict, Optional
 
 from harvestkit.engine import Page, Source, register, run_cli
 
+from pytidal.harvest._page import get_page, og, scan, split_title, title_of
+
 BASE = "https://tidal.com/track/{}"
-_GENERIC_TITLES = {
-    "TIDAL - High Fidelity Music Streaming",
-    "TIDAL",
-    "Music on TIDAL",
-}
 _ID_CHUNK = 500  # matches the original's per-batch page size
-
-
-def _og(html: str, prop: str) -> str:
-    m = re.search(rf'og:{re.escape(prop)}" content="([^"]*)"', html)
-    return m.group(1) if m else ""
-
-
-def _html_decode(s: str) -> str:
-    s = s.replace("&#39;", "'").replace("&amp;", "&").replace("&quot;", '"')
-    s = re.sub(r"&#x([0-9a-fA-F]+);", lambda m: chr(int(m.group(1), 16)), s)
-    return s
-
-
-def _extract_artist(description: str) -> str:
-    m = re.search(r'\bby\s+(.+?)(?:\s*[·•|\-]|$)', description, re.IGNORECASE)
-    return m.group(1).strip() if m else ""
 
 
 @register
@@ -93,28 +73,23 @@ class TidalTracksSource(Source):
 
     def _fetch_track(self, tidal_id: int) -> Optional[Dict[str, Any]]:
         self.throttle.wait()
-        try:
-            r = self.session().get(BASE.format(tidal_id), timeout=20, allow_redirects=True)
-            if r.status_code != 200:
-                return None
-        except Exception:
+        url = BASE.format(tidal_id)
+        page = get_page(self.session(), url)
+        if page is None:
+            return None
+        title = title_of(page, url)
+        if title is None:
             return None
 
-        html = r.text
-        title = _og(html, "title")
-        if not title or title in _GENERIC_TITLES:
-            return None
-
-        title = _html_decode(title)
-        description = _html_decode(_og(html, "description"))
-        artist = _extract_artist(description)
-
+        description = og(page, "description")
+        artist, name = split_title(title, description)
         return {
             "tidal_id": tidal_id,
             "title": title,
             "artist": artist,
+            "name": name,
             "description": description,
-            "image_url": _og(html, "image"),
+            "image_url": og(page, "image"),
             "url": f"https://tidal.com/track/{tidal_id}",
         }
 
@@ -122,14 +97,8 @@ class TidalTracksSource(Source):
         start = int(cursor)
         if start > self.end:
             return [], None
-        rows = []
-        chunk_end = min(start + _ID_CHUNK, self.end + 1)
-        for tidal_id in range(start, chunk_end):
-            row = self._fetch_track(tidal_id)
-            if row:
-                rows.append(row)
-        next_cursor = None if chunk_end > self.end else chunk_end
-        return rows, next_cursor
+        rows, next_id = scan(self._fetch_track, start, min(start + _ID_CHUNK, self.end + 1))
+        return rows, None if next_id > self.end else next_id
 
 
 if __name__ == "__main__":

@@ -73,11 +73,12 @@ def test_tidal_albums_map_row_schema():
         "tidal_id": 1,
         "title": "Discovery",
         "artist": "Daft Punk & Friends",
+        "name": "Discovery",
         "description": "Album by Daft Punk & Friends",
         "image_url": "https://resources.tidal.com/images/album.jpg",
         "url": "https://tidal.com/album/1",
     }
-    assert set(row) == {"tidal_id", "title", "artist", "description",
+    assert set(row) == {"tidal_id", "title", "artist", "name", "description",
                         "image_url", "url"}
 
     # generic/unmapped page is skipped
@@ -94,11 +95,12 @@ def test_tidal_tracks_map_row_schema():
         "tidal_id": 1,
         "title": "One More Time",
         "artist": "Daft Punk",
+        "name": "One More Time",
         "description": "Song by Daft Punk",
         "image_url": "https://resources.tidal.com/images/track.jpg",
         "url": "https://tidal.com/track/1",
     }
-    assert set(row) == {"tidal_id", "title", "artist", "description",
+    assert set(row) == {"tidal_id", "title", "artist", "name", "description",
                         "image_url", "url"}
 
     assert src._fetch_track(2) is None
