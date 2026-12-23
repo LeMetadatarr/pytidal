@@ -49,6 +49,7 @@ _GENERIC_HTML = """
 class _FakeResp:
     def __init__(self, text, status_code=200):
         self.text = text
+        self.headers = {"content-type": "text/html; charset=utf-8"}
         self.status_code = status_code
 
 
