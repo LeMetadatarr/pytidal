@@ -26,6 +26,8 @@ pytidal-harvest tidal_albums --output datasets --start 1 --end 100000
 
 The rows and the position are saved after each step of ids. A run that you stop inside a step requests that step again. The next run continues from the saved position, so `--start` has an effect only on a new harvest.
 
+The saved position is in `{source}_checkpoint.json`. When that file is gone, the next run renames the rows file to `{source}.jsonl.kept-1`, or the next free number, with a warning, and starts a new harvest. Rows that you put in the file before the first run are renamed in the same way.
+
 A complete harvest does not continue with a larger `--end`. For more ids, use another `--output` folder. With `--refresh`, the new range replaces the old rows. When rows of the old file are not in the new one, also because a value changed, the old file stays as `{source}.jsonl.kept-1`, or the next free number, with a warning. This is so also for an id that Tidal removed, because the page for a removed id can also be a general page for a blocked client. Without `--output`, the files go to `~/.cache/metadatarr/scrapers`.
 
 ## Answers
